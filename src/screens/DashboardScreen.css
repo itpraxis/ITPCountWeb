@@ -1,0 +1,481 @@
+/* src/screens/DashboardScreen.css */
+.dashboard-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #eee;
+}
+
+.dashboard-header h1 {
+  font-size: 1.8rem;
+  color: #2c3e50;
+  margin: 0;
+}
+
+.dashboard-actions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+/* Estilos para SearchBar */
+.search-bar {
+  position: relative;
+  width: 300px;
+}
+
+.search-bar input {
+  width: 100%;
+  padding: 0.6rem 1rem 0.6rem 2.5rem;
+  border: 1px solid #ddd;
+  border-radius: 20px;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.search-bar input:focus {
+  outline: none;
+  border-color: #28a745;
+  box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.2);
+}
+
+.search-bar i {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #aaa;
+}
+
+/* Estilos para filtros de fecha */
+.date-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.date-filter input {
+  padding: 0.5rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+/* Botones de acción */
+.apply-filters-btn, .clear-filters-btn {
+  background: #28a745;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+  font-size: 14px;
+}
+
+.apply-filters-btn:hover {
+  background: #218838;
+}
+
+.clear-filters-btn {
+  background: #6c757d;
+}
+
+.clear-filters-btn:hover {
+  background: #545b62;
+}
+
+.apply-filters-btn:disabled, .clear-filters-btn:disabled {
+  background: #6c757d;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.export-btn {
+  background: #007bff;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+  font-size: 14px;
+}
+
+.export-btn:hover {
+  background: #0069d9;
+}
+
+.export-btn:disabled {
+  background: #6c757d;
+  cursor: not-allowed;
+}
+
+/* Botón "Ver en Mapa" */
+.view-map-btn {
+  background: #fd7e14;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem; /* Igual que los otros botones */
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+  font-size: 14px;
+}
+
+.view-map-btn:hover:not(:disabled) {
+  background: #e56d0f;
+}
+
+.view-map-btn:disabled {
+  background: #6c757d;
+  cursor: not-allowed;
+}
+
+/* Estilos para el contenido */
+.dashboard-content {
+  min-height: 500px;
+}
+
+.captures-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 1.5rem;
+}
+
+/* Mensajes de error y sin datos */
+.error-message, .no-data-message {
+  text-align: center;
+  padding: 2rem;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.error-message p, .no-data-message p {
+  margin-bottom: 1rem;
+  color: #dc3545;
+}
+
+.error-message button, .no-data-message button {
+  background: #dc3545;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* Modal de detalle */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal-content {
+  background: white;
+  width: 95%;
+  max-width: 1400px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Header del modal */
+.detail-header {
+  background: #28a745;
+  color: white;
+  padding: 1rem 1.5rem;
+}
+
+.detail-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+/* Información sobre la foto */
+.detail-info-above-image {
+  background: #f8f9fa;
+  padding: 1rem;
+  border-bottom: 1px solid #dee2e6;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: white;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  font-size: 0.95rem;
+  min-width: 200px;
+}
+
+.info-label {
+  font-weight: 600;
+  color: #495057;
+  white-space: nowrap;
+}
+
+.info-value {
+  font-weight: 500;
+  color: #212529;
+  white-space: nowrap;
+}
+
+/* Cuerpo del modal con foto y tabla */
+.detail-body {
+  display: flex;
+  flex: 1;
+  overflow: auto;
+  padding: 1rem;
+  gap: 1.5rem;
+}
+
+/* Contenedor de la foto ampliada */
+.detail-image-container-large {
+  flex: 2;
+  min-width: 400px;
+}
+
+.detail-image-large {
+  width: 100%;
+  height: 500px;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: #e9ecef;
+}
+
+/* Tabla de diámetros - Versión compacta */
+.detail-diameter-table {
+  flex: 1;
+  min-width: 300px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 0.5rem;
+  border: 1px solid #dee2e6;
+  margin-top: 0.5rem;
+}
+
+/* Encabezados de tabla de diámetros */
+.diameter-table-header {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  background: #e9ecef;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  margin-bottom: 0.2rem;
+  font-size: 0.8rem;
+}
+
+/* Lista de diámetros - Más compacta */
+.diameter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin-top: 0.5rem;
+  max-height: 500px;
+  overflow-y: auto;
+  padding-right: 5px;
+  flex: 1;
+}
+
+/* Elementos de la lista - Más compactos */
+.diameter-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.2rem 0.3rem;
+  background: white;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.diameter-label {
+  font-weight: 600;
+  color: #28a745;
+  text-align: right;
+  min-width: 40px;
+}
+
+.diameter-count {
+  font-weight: 600;
+  color: #343a40;
+  min-width: 50px;
+  text-align: center;
+}
+
+/* Acciones en el modal */
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid #dee2e6;
+  background: white;
+  border-radius: 0 0 12px 12px;
+}
+
+.export-pdf-btn {
+  background: #6f42c1;
+  color: white;
+  border: none;
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  transition: all 0.2s;
+}
+
+.export-pdf-btn:hover {
+  background: #5a32a3;
+}
+
+/* Para excluir del PDF */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Estilos para el modal del mapa */
+.map-modal {
+  width: 90%;
+  max-width: 1200px;
+  max-height: 90vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.map-modal h2 {
+  margin: 0;
+  padding: 1rem 1.5rem;
+  background: #fd7e14;
+  color: white;
+  font-size: 1.5rem;
+}
+
+.map-container {
+  flex: 1;
+  overflow: hidden;
+  padding: 1rem;
+}
+
+/* Asegurar que el mapa se renderice correctamente */
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+  z-index: 1;
+}
+
+/* Responsive */
+@media (max-width: 1200px) {
+  .modal-content {
+    width: 90%;
+    max-width: 1200px;
+  }
+  
+  .detail-body {
+    flex-direction: column;
+  }
+  
+  .detail-image-container-large {
+    min-width: auto;
+  }
+  
+  .detail-diameter-table {
+    min-width: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .modal-content {
+    width: 95%;
+    max-width: none;
+    height: 90vh;
+  }
+  
+  .detail-body {
+    flex-direction: column;
+  }
+  
+  .detail-image-large {
+    height: 300px;
+  }
+  
+  .info-row {
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  
+  .info-label {
+    text-align: left;
+  }
+  
+  .info-value {
+    text-align: left;
+  }
+}
+
+/* Responsive original */
+@media (max-width: 1200px) {
+  .captures-grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+}
+
+@media (max-width: 992px) {
+  .captures-grid {
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  }
+  
+  .dashboard-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .search-bar {
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .captures-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .date-filter, .sort-options {
+    flex-wrap: wrap;
+  }
+}

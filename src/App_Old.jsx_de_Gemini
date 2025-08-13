@@ -1,0 +1,843 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
+// Importar doc y getDoc para acceder a documentos específicos
+import { getFirestore, collection, query, where, getDocs, orderBy, Timestamp, doc, getDoc } from 'firebase/firestore';
+
+// Configuración de Firebase:
+// Si estás ejecutando esto en un entorno de Canvas, __firebase_config debería estar disponible.
+// Si no, asegúrate de reemplazar esta configuración con la tuya propia.
+const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+  apiKey: "AIzaSyDwzl5TowYaxy9Ypoi1tFaUwDoU4N3EmGo",
+  authDomain: "itp-count.firebaseapp.com",
+  projectId: "itp-count",
+  storageBucket: "itp-count.firebasestorage.app",
+  messagingSenderId: "628834658504",
+  appId: "1:628834658504:web:61bf204cec80a4f775ddfd"
+};
+
+// Inicializa Firebase fuera del componente para evitar re-inicializaciones
+let app;
+let auth;
+let db;
+
+try {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+  console.log("Firebase inicializado correctamente.");
+} catch (error) {
+  console.error("Error al inicializar Firebase:", error);
+  // Considera mostrar un mensaje de error en la UI si la inicialización falla
+}
+
+// Función auxiliar para formatear la fecha para los inputs HTML
+const formatDateForInput = (date) => {
+  if (!date) return '';
+  const d = new Date(date);
+  const year = String(d.getFullYear()).padStart(4, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+// Función auxiliar para obtener el primer y último día del mes actual
+const getMonthStartEnd = () => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = today.getMonth();
+
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0); // Día 0 del siguiente mes es el último día del mes actual
+
+  return {
+    firstDay: formatDateForInput(firstDay),
+    lastDay: formatDateForInput(lastDay),
+  };
+};
+
+// Componente principal de la aplicación
+function App() {
+  const [currentUser, setCurrentUser] = useState(null);
+  const [loadingAuth, setLoadingAuth] = useState(true);
+
+  useEffect(() => {
+    // Escucha los cambios en el estado de autenticación
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setLoadingAuth(false);
+      console.log("Estado de autenticación cambiado. Usuario:", user ? user.email : "No autenticado");
+    });
+    return () => unsubscribe(); // Limpia el listener al desmontar
+  }, []);
+
+  const handleLogin = async (email, password) => {
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      console.log("Inicio de sesión exitoso.");
+    } catch (error) {
+      console.error("Error al iniciar sesión:", error);
+      alert(`Error al iniciar sesión: ${error.message}`);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      console.log("Sesión cerrada exitosamente.");
+    } catch (error) {
+      console.error("Error al cerrar sesión:", error);
+      alert(`Error al cerrar sesión: ${error.message}`);
+    }
+  };
+
+  if (loadingAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-100">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto"></div>
+          <p className="mt-4 text-gray-700">Cargando autenticación...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="font-inter antialiased bg-gray-100 text-gray-800 min-h-screen">
+      {currentUser ? (
+        <DashboardScreen onLogout={handleLogout} currentUser={currentUser} />
+      ) : (
+        <LoginScreen onLogin={handleLogin} />
+      )}
+    </div>
+  );
+}
+
+// Componente de inicio de sesión
+function LoginScreen({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    await onLogin(email, password);
+    setLoading(false);
+  };
+
+  return (
+    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-500 to-indigo-600">
+      <div className="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md transform transition-all duration-300 hover:scale-105">
+        <h2 className="text-3xl font-bold text-center text-gray-800 mb-8">Iniciar Sesión</h2>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label className="block text-gray-700 text-sm font-semibold mb-2" htmlFor="email">
+              Correo Electrónico
+            </label>
+            <input
+              type="email"
+              id="email"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400 focus:border-transparent transition duration-200"
+              placeholder="tu@ejemplo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              disabled={loading}
+            />
+          </div>
+          <div>
+            <label className="block text-gray-700 text-sm font-semibold mb-2" htmlFor="password">
+              Contraseña
+            </label>
+            <input
+              type="password"
+              id="password"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400 focus:border-transparent transition duration-200"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              disabled={loading}
+            />
+          </div>
+          <button
+            type="submit"
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition duration-300 flex items-center justify-center"
+            disabled={loading}
+          >
+            {loading && <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-3"></div>}
+            {loading ? 'Iniciando...' : 'Iniciar Sesión'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// Componente del Dashboard
+function DashboardScreen({ onLogout, currentUser }) { // Recibir currentUser como prop
+  const [captures, setCaptures] = useState([]);
+  const [filteredCaptures, setFilteredCaptures] = useState([]);
+  const { firstDay, lastDay } = getMonthStartEnd();
+  const [startDateFilter, setStartDateFilter] = useState(firstDay);
+  const [endDateFilter, setEndDateFilter] = useState(lastDay);
+  const [selectedUserFilter, setSelectedUserFilter] = useState('');
+  const [descriptionFilter, setDescriptionFilter] = useState('');
+  const [uniqueUsers, setUniqueUsers] = useState([]);
+  const [loadingCaptures, setLoadingCaptures] = useState(true);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [currentCaptureIndex, setCurrentCaptureIndex] = useState(-1);
+  const [currentDetailedCapture, setCurrentDetailedCapture] = useState(null);
+  const [dateFilterError, setDateFilterError] = useState(null); // Nuevo estado para error de fecha
+  // Estado para almacenar los correos electrónicos de los usuarios permitidos.
+  // Es 'null' inicialmente, luego un array de emails o la bandera '__ALL_USERS__'.
+  const [allowedUserEmails, setAllowedUserEmails] = useState(null);
+
+  // Efecto para determinar los usuarios que el currentUser puede ver
+  useEffect(() => {
+    const determineAllowedUsers = async () => {
+      if (!currentUser || !currentUser.email) {
+        setAllowedUserEmails([]); // No hay usuario autenticado, no hay datos que mostrar
+        return;
+      }
+      try {
+        const userAccessDocRef = doc(db, "user_access_control", currentUser.email);
+        const userAccessDocSnap = await getDoc(userAccessDocRef);
+
+        if (userAccessDocSnap.exists()) {
+          const data = userAccessDocSnap.data();
+          if (Array.isArray(data.managedUsers) && data.managedUsers.length > 0) {
+            // Caso 1 y 3: El documento existe y managedUsers es un array válido y no vacío.
+            // Esto cubre a supervisores y a usuarios que solo ven sus datos (si su email está en el array).
+            setAllowedUserEmails(data.managedUsers);
+            console.log(`[Access Control] Usuario ${currentUser.email} puede ver datos de:`, data.managedUsers);
+          } else {
+            // El documento existe, pero managedUsers está vacío o no es un array válido.
+            // Por seguridad, y para ser explícitos, si el documento existe pero está mal configurado,
+            // el usuario solo verá sus propios datos.
+            setAllowedUserEmails([currentUser.email]);
+            console.warn(`[Access Control] Documento para ${currentUser.email} en user_access_control tiene 'managedUsers' vacío o inválido. Por seguridad, solo se mostrarán sus propios datos.`);
+          }
+        } else {
+          // Caso 2: El documento NO existe para el currentUser.email.
+          // Según tu lógica, esto significa que el usuario puede ver TODOS los datos.
+          setAllowedUserEmails(['__ALL_USERS__']); // Bandera especial para indicar vista global
+          console.log(`[Access Control] ${currentUser.email} no está en user_access_control. Acceso a TODOS los datos.`);
+
+			// ✅ AQUÍ VA LA VERIFICACIÓN QUE TE SUGERÍ
+			// Verifica si el usuario actual tiene permiso para ver ALGÚN dato
+			if (allowedUserEmails !== null) {
+			  // Caso especial para '__ALL_USERS__' (acceso global)
+			  if (allowedUserEmails[0] === '__ALL_USERS__') {
+				console.log(`[Access Control] ${currentUser.email} tiene acceso global a todos los datos.`);
+			  } 
+			  // Caso normal: verifica si el usuario puede ver al menos sus propios datos
+			  else if (!allowedUserEmails.includes(currentUser.email)) {
+				console.log("❌ Usuario no autorizado para ver ningún dato:", currentUser.email);
+				setAllowedUserEmails(null); // Indica que no está autorizado para ver NINGÚN dato
+				return;
+			  }
+			}
+
+
+        }
+      } catch (error) {
+        console.error("[Access Control] Error al determinar usuarios permitidos:", error);
+        setAllowedUserEmails([currentUser.email]); // Fallback: solo sus propios datos en caso de error
+      }
+    };
+
+    determineAllowedUsers();
+  }, [currentUser]); // Se re-ejecuta cuando el usuario autenticado cambia
+
+  // Función para obtener las capturas de Firebase
+  const fetchCaptures = useCallback(async () => {
+    // Esperar hasta que allowedUserEmails haya sido determinado (no sea null)
+    if (allowedUserEmails === null) {
+      console.log("[Fetch Captures] Esperando a que se definan los usuarios permitidos...");
+      return;
+    }
+    // Si no hay currentUser, no hay datos que cargar
+    if (!currentUser) {
+      console.log("[Fetch Captures] No hay usuario autenticado.");
+      setLoadingCaptures(false);
+      return;
+    }
+
+    setLoadingCaptures(true);
+    setDateFilterError(null); // Limpiar error de fecha antes de intentar filtrar
+
+    const start = new Date(startDateFilter + 'T00:00:00');
+    const end = new Date(endDateFilter + 'T23:59:59');
+
+    if (start > end) {
+      setDateFilterError("La 'Fecha Inicio' no puede ser mayor que la 'Fecha Fin'.");
+      setLoadingCaptures(false);
+      setCaptures([]); // Limpiar capturas si hay error de fecha
+      setFilteredCaptures([]);
+      return;
+    }
+
+    try {
+      const capturesCollectionRef = collection(db, "registros_fotos");
+      let fetchedCaptures = [];
+
+      if (allowedUserEmails[0] === '__ALL_USERS__') {
+        // Caso: El usuario tiene acceso a TODOS los datos (no está en user_access_control)
+        console.log(`[Fetch Captures] Cargando TODOS los datos.`);
+        let q = query(capturesCollectionRef, orderBy("fechaHoraCaptura", "desc"));
+        if (startDateFilter) { q = query(q, where("fechaHoraCaptura", ">=", Timestamp.fromDate(start))); }
+        if (endDateFilter) { q = query(q, where("fechaHoraCaptura", "<=", Timestamp.fromDate(end))); }
+        const querySnapshot = await getDocs(q);
+        fetchedCaptures = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), fechaHoraCaptura: doc.data().fechaHoraCaptura?.toDate() }));
+      } else {
+        // Caso: El usuario tiene acceso a un conjunto específico de emails (supervisor o solo sus datos)
+        const userEmailsToQuery = allowedUserEmails;
+
+        if (userEmailsToQuery.length > 0) {
+          const chunkSize = 10; // Límite del operador 'in' de Firestore
+          const promises = [];
+
+          // Dividir la lista de emails en "chunks" de 10 o menos
+          for (let i = 0; i < userEmailsToQuery.length; i += chunkSize) {
+            const chunk = userEmailsToQuery.slice(i, i + chunkSize);
+            let q = query(
+              capturesCollectionRef,
+              where("userEmail", "in", chunk),
+              orderBy("fechaHoraCaptura", "desc") // Ordenar por fecha en cada chunk
+            );
+            if (startDateFilter) { q = query(q, where("fechaHoraCaptura", ">=", Timestamp.fromDate(start))); }
+            if (endDateFilter) { q = query(q, where("fechaHoraCaptura", "<=", Timestamp.fromDate(end))); }
+            promises.push(getDocs(q));
+          }
+
+          console.log(`[Fetch Captures] Ejecutando ${promises.length} consultas para usuarios específicos.`);
+          const snapshots = await Promise.all(promises);
+
+          // Combinar los resultados de todas las consultas
+          snapshots.forEach(snapshot => {
+            snapshot.docs.forEach(doc => {
+              fetchedCaptures.push({ id: doc.id, ...doc.data(), fechaHoraCaptura: doc.data().fechaHoraCaptura?.toDate() });
+            });
+          });
+
+          // Eliminar duplicados (si los hubiera, aunque poco probable con 'in' en chunks disjuntos)
+          // y re-ordenar el array completo, ya que Promise.all no garantiza el orden de los resultados
+          const uniqueFetchedCaptures = {};
+          fetchedCaptures.forEach(capture => {
+            uniqueFetchedCaptures[capture.id] = capture;
+          });
+          fetchedCaptures = Object.values(uniqueFetchedCaptures);
+
+          // Re-ordenar el array completo para asegurar el orden global por fecha descendente
+          fetchedCaptures.sort((a, b) => (b.fechaHoraCaptura?.getTime() || 0) - (a.fechaHoraCaptura?.getTime() || 0));
+
+        } else {
+          console.warn("[Fetch Captures] 'allowedUserEmails' está vacío después de la determinación. No se cargarán datos.");
+        }
+      }
+
+      setCaptures(fetchedCaptures);
+
+      // Extraer usuarios únicos de las capturas *cargadas* para el filtro de usuarios en el dropdown
+      const users = [...new Set(fetchedCaptures.map(c => c.userEmail || c.userId).filter(Boolean))];
+      setUniqueUsers(users);
+
+    } catch (error) {
+      console.error("Dashboard: Error al cargar capturas:", error);
+      alert("Error al cargar capturas: " + error.message);
+    } finally {
+      setLoadingCaptures(false);
+    }
+  }, [startDateFilter, endDateFilter, allowedUserEmails, currentUser]); // Dependencias: filtros de fecha, usuarios permitidos y usuario actual
+
+  // Efecto para llamar a fetchCaptures cuando allowedUserEmails o fetchCaptures cambian
+  useEffect(() => {
+    // Solo intentar cargar capturas si allowedUserEmails ya ha sido determinado (no es null)
+    if (allowedUserEmails !== null) {
+      fetchCaptures();
+    }
+  }, [fetchCaptures, allowedUserEmails]); // Se re-ejecuta cuando fetchCaptures o allowedUserEmails cambian
+
+  // Efecto para aplicar filtros cuando las capturas o los filtros de texto/usuario cambian
+  useEffect(() => {
+    let tempFiltered = captures;
+
+    if (selectedUserFilter) {
+      tempFiltered = tempFiltered.filter(c => (c.userEmail || c.userId) === selectedUserFilter);
+    }
+
+    if (descriptionFilter) {
+      const lowerCaseFilter = descriptionFilter.toLowerCase();
+      tempFiltered = tempFiltered.filter(c =>
+        c.textoBreve && c.textoBreve.toLowerCase().includes(lowerCaseFilter)
+      );
+    }
+
+    setFilteredCaptures(tempFiltered);
+  }, [captures, selectedUserFilter, descriptionFilter]);
+
+  const openDetailModal = (capture, index) => {
+    setCurrentDetailedCapture(capture);
+    setCurrentCaptureIndex(index);
+    setShowDetailModal(true);
+  };
+
+  const closeDetailModal = () => {
+    setShowDetailModal(false);
+    setCurrentDetailedCapture(null);
+    setCurrentCaptureIndex(-1);
+  };
+
+  const goToPrevious = () => {
+    if (currentCaptureIndex > 0) {
+      const newIndex = currentCaptureIndex - 1;
+      setCurrentCaptureIndex(newIndex);
+      setCurrentDetailedCapture(filteredCaptures[newIndex]);
+    }
+  };
+
+  const goToNext = () => {
+    if (currentCaptureIndex < filteredCaptures.length - 1) {
+      const newIndex = currentCaptureIndex + 1;
+      setCurrentCaptureIndex(newIndex);
+      setCurrentDetailedCapture(filteredCaptures[newIndex]);
+    }
+  };
+
+  // Función para formatear diámetros en tabla
+  const formatDiametersForTable = (diametersArray) => {
+    if (!diametersArray || diametersArray.length === 0) {
+      return [];
+    }
+    const diameterCounts = {};
+    diametersArray.forEach(diam => {
+      diameterCounts[diam] = (diameterCounts[diam] || 0) + 1;
+    });
+
+    const sortedDiameters = Object.keys(diameterCounts).sort((a, b) => parseFloat(a) - parseFloat(b));
+
+    return sortedDiameters.map(diam => ({
+      cld: parseFloat(diam),
+      occurrences: diameterCounts[diam]
+    }));
+  };
+
+  // Función auxiliar para obtener un valor de coordenadas probando varias claves
+  const getCoordinateValue = (coords, keys) => {
+    if (!coords) return 'N/A';
+    for (const key of keys) {
+      // Usamos !== undefined y !== null para incluir el 0 como un valor válido
+      if (coords[key] !== undefined && coords[key] !== null) {
+        // Formatear a 6 decimales para precisión en la exportación
+        return typeof coords[key] === 'number' ? coords[key].toFixed(6) : coords[key];
+      }
+    }
+    return 'N/A';
+  };
+
+  // Función para exportar a Excel
+  const exportToExcel = () => {
+    if (!window.XLSX) {
+      alert("La librería XLSX no está cargada. Por favor, recarga la página o verifica la conexión.");
+      return;
+    }
+    if (dateFilterError) { // No exportar si hay un error de fecha
+      alert("No se puede exportar con un error en el filtro de fechas.");
+      return;
+    }
+
+    const data = filteredCaptures.map(capture => {
+      const captureDate = capture.fechaHoraCaptura ? new Date(capture.fechaHoraCaptura) : null;
+      const formattedDate = captureDate ? captureDate.toLocaleDateString() : 'N/A';
+      const formattedTime = captureDate ? captureDate.toLocaleTimeString() : 'N/A';
+      const diametersTable = formatDiametersForTable(capture.predictedDiameters);
+      const diametersString = diametersTable.map(d => `${d.cld}cm: ${d.occurrences}`).join('; ');
+
+      // Log el objeto coordenadas completo antes de intentar extraer los valores
+      console.log(`Exportando captura ID ${capture.id}: Objeto coordenadas completo:`, capture.coordenadas);
+
+      // Intentar obtener latitud, longitud y altitud usando los nombres de campo exactos
+      // Usar la función getCoordinateValue para asegurar el formato
+      const latitud = getCoordinateValue(capture.coordenadas, ['latitud']);
+      const longitud = getCoordinateValue(capture.coordenadas, ['longitud']);
+      const altitud = getCoordinateValue(capture.coordenadas, ['altitud']);
+
+      console.log(`  Coordenadas leídas para exportación: Latitud=${latitud}, Longitud=${longitud}, Altitud=${altitud}`);
+
+      return {
+        'Fecha': formattedDate,
+        'Hora': formattedTime,
+        'Descripción': capture.textoBreve || 'N/A',
+        'Largo Nominal (m)': capture.largoNominal ?? 'N/A',
+        'Trozos Detectados': capture.predictedTrozosCount ?? 0,
+        'Volumen Total (m³)': capture.predictedVolume?.toFixed(3) ?? 0,
+        'Usuario (Email/ID)': capture.userEmail || capture.userId || 'Desconocido',
+        'Latitud': latitud,
+        'Longitud': longitud,
+        'Altitud': altitud,
+        'Clases de Diámetro (CLD: Ocurrencias)': diametersString,
+      };
+    });
+
+    if (data.length === 0) {
+      alert("No hay datos para exportar con los filtros actuales.");
+      return;
+    }
+
+    const ws = window.XLSX.utils.json_to_sheet(data);
+    const wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, "Capturas");
+    window.XLSX.writeFile(wb, "capturas_filtradas.xlsx");
+  };
+
+  return (
+    <div className="p-6 bg-gray-50 min-h-screen">
+      <header className="flex justify-between items-center mb-8 pb-4 border-b border-gray-200">
+        <h1 className="text-4xl font-extrabold text-blue-700">Panel de Capturas ITPCount</h1>
+        <button
+          onClick={onLogout}
+          className="bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md transition duration-300"
+        >
+          Cerrar Sesión
+        </button>
+      </header>
+
+      {/* Filtros */}
+      <div className="bg-white p-6 rounded-lg shadow-lg mb-8 grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
+        <div>
+          <label htmlFor="startDate" className="block text-gray-700 text-sm font-semibold mb-2">
+            Fecha Inicio:
+          </label>
+          <input
+            type="date"
+            id="startDate"
+            className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-400 focus:border-blue-400 ${dateFilterError ? 'border-red-500' : 'border-gray-300'}`}
+            value={startDateFilter}
+            onChange={(e) => setStartDateFilter(e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="endDate" className="block text-gray-700 text-sm font-semibold mb-2">
+            Fecha Fin:
+          </label>
+          <input
+            type="date"
+            id="endDate"
+            className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-400 focus:border-blue-400 ${dateFilterError ? 'border-red-500' : 'border-gray-300'}`}
+            value={endDateFilter}
+            onChange={(e) => setEndDateFilter(e.target.value)}
+          />
+        </div>
+        {dateFilterError && (
+          <div className="md:col-span-2 text-red-600 text-sm -mt-3 mb-2">
+            {dateFilterError}
+          </div>
+        )}
+        <div>
+          <label htmlFor="userFilter" className="block text-gray-700 text-sm font-semibold mb-2">
+            Usuario:
+          </label>
+          <select
+            id="userFilter"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-400 focus:border-blue-400 bg-white"
+            value={selectedUserFilter}
+            onChange={(e) => setSelectedUserFilter(e.target.value)}
+          >
+            <option value="">Todos los Usuarios</option>
+            {uniqueUsers.map(user => (
+              <option key={user} value={user}>{user}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="descriptionFilter" className="block text-gray-700 text-sm font-semibold mb-2">
+            Descripción:
+          </label>
+          <input
+            type="text"
+            id="descriptionFilter"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-400 focus:border-blue-400"
+            placeholder="Buscar en descripción..."
+            value={descriptionFilter}
+            onChange={(e) => setDescriptionFilter(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end mb-6">
+        <button
+          onClick={exportToExcel}
+          disabled={loadingCaptures || dateFilterError} // Deshabilitar si hay error de fecha
+          className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded-lg shadow-md transition duration-300 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+          Exportar a Excel
+        </button>
+      </div>
+
+      {loadingCaptures ? (
+        <div className="text-center py-10">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-700 mx-auto"></div>
+          <p className="mt-4 text-lg text-blue-700">Cargando capturas...</p>
+        </div>
+      ) : filteredCaptures.length === 0 ? (
+        <div className="text-center py-10 text-gray-600 text-lg">
+          No se encontraron capturas con los filtros aplicados.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"> {/* Ajuste de columnas */}
+          {filteredCaptures.map((capture, index) => (
+            <div
+              key={capture.id}
+              className="bg-white rounded-lg shadow-md overflow-hidden cursor-pointer hover:shadow-xl transition-shadow duration-300"
+              onClick={() => openDetailModal(capture, index)}
+            >
+              <img
+                src={capture.fotoUrl || 'https://placehold.co/400x300/e0e0e0/ffffff?text=No+Image'}
+                alt="Miniatura de la captura"
+                className="w-full h-32 object-cover rounded-t-lg"
+                onError={(e) => { e.target.onerror = null; e.target.src = 'https://placehold.co/400x300/e0e0e0/ffffff?text=Error+Loading+Image'; }}
+              />
+              <div className="p-3"> {/* Padding ajustado */}
+                <p className="text-xs text-gray-500 mb-1">
+                  {capture.fechaHoraCaptura ? new Date(capture.fechaHoraCaptura).toLocaleString() : 'Fecha no disponible'}
+                </p>
+                <h3 className="text-base font-semibold text-gray-800 truncate mb-1"> {/* Tamaño de texto ajustado */}
+                  {capture.textoBreve || 'Sin descripción'}
+                </h3>
+                <p className="text-xs text-gray-600">
+                  Usuario: {capture.userEmail || capture.userId || 'Desconocido'}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Modal de Detalle de Captura */}
+      {showDetailModal && currentDetailedCapture && (
+        <DetailModal
+          capture={currentDetailedCapture}
+          currentIndex={currentCaptureIndex}
+          totalCaptures={filteredCaptures.length}
+          onClose={closeDetailModal}
+          onPrevious={goToPrevious}
+          onNext={goToNext}
+        />
+      )}
+    </div>
+  );
+}
+
+// Nuevo componente para el Modal de Detalle
+function DetailModal({ capture, currentIndex, totalCaptures, onClose, onPrevious, onNext }) {
+  const imageRef = useRef(null);
+  const canvasRef = useRef(null);
+  const [imageLoaded, setImageLoaded] = useState(false);
+
+  const handleImageLoad = () => {
+    setImageLoaded(true);
+    console.log("DetailModal: Imagen cargada.");
+  };
+
+  // Efecto para dibujar las predicciones en el canvas
+  useEffect(() => {
+    if (imageLoaded && capture) {
+      const img = imageRef.current;
+      const canvas = canvasRef.current;
+      if (!img || !canvas) {
+        console.warn("DetailModal: Referencias de imagen o canvas no disponibles.");
+        return;
+      }
+
+      const ctx = canvas.getContext('2d');
+
+      // Asegurarse de que el canvas tenga las mismas dimensiones que la imagen mostrada
+      canvas.width = img.clientWidth;
+      canvas.height = img.clientHeight;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height); // Limpiar dibujos anteriores
+
+      // Verificar si los datos de predicción existen y son arrays
+      const hasPredictedTrozos = Array.isArray(capture.predictedTrozos) && capture.predictedTrozos.length > 0;
+      const hasPredictedDiameters = Array.isArray(capture.predictedDiameters) && capture.predictedDiameters.length > 0;
+
+      console.log("DetailModal: Datos de la captura en el modal:", capture);
+      console.log("DetailModal: predictedTrozos:", capture.predictedTrozos);
+      console.log("DetailModal: predictedDiameters:", capture.predictedDiameters);
+
+      if (hasPredictedTrozos && hasPredictedDiameters) {
+        // Calcular factores de escala
+        const originalWidth = img.naturalWidth;
+        const originalHeight = img.naturalHeight;
+
+        if (originalWidth === 0 || originalHeight === 0) {
+          console.warn("DetailModal: Dimensiones originales de la imagen no disponibles aún (naturalWidth/Height son 0).");
+          return;
+        }
+
+        const scaleX = canvas.width / originalWidth;
+        const scaleY = canvas.height / originalHeight;
+
+        console.log(`DetailModal: Escala calculada: X=${scaleX}, Y=${scaleY}`);
+
+        capture.predictedTrozos.forEach((trozo, index) => {
+          if (!trozo || trozo.x === undefined || trozo.y === undefined || trozo.width === undefined || trozo.height === undefined) {
+            console.warn("DetailModal: Datos de trozo inválidos o incompletos en el índice:", index, trozo);
+            return;
+          }
+
+          const diameter = capture.predictedDiameters[index];
+          if (diameter === undefined) {
+            console.warn("DetailModal: Diámetro no encontrado para el trozo en el índice:", index);
+            return;
+          }
+
+          // Escalar coordenadas y dimensiones
+          const scaledX = trozo.x * scaleX;
+          const scaledY = trozo.y * scaleY;
+          const scaledWidth = trozo.width * scaleX;
+          const scaledHeight = trozo.height * scaleY;
+
+          console.log(`DetailModal: Dibujando trozo ${index}: x=${scaledX}, y=${scaledY}, w=${scaledWidth}, h=${scaledHeight}, diam=${diameter}`);
+
+          // Dibujar elipse
+          ctx.beginPath();
+          ctx.ellipse(
+            scaledX + scaledWidth / 2,
+            scaledY + scaledHeight / 2,
+            scaledWidth / 2,
+            scaledHeight / 2,
+            0, // Sin rotación
+            0,
+            2 * Math.PI // Elipse completa
+          );
+          ctx.strokeStyle = '#99FF66'; // Color lima
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Dibujar texto del diámetro
+          ctx.fillStyle = '#99FF66'; // Color lima para el texto
+          ctx.font = 'bold 16px Arial'; // Tamaño y fuente del texto
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(
+            `${diameter.toFixed(1)}cm`, // Formatear diámetro a 1 decimal
+            scaledX + scaledWidth / 2,
+            scaledY + scaledHeight / 2
+          );
+        });
+      } else {
+        console.log("DetailModal: No hay datos de predictedTrozos o predictedDiameters válidos para dibujar.");
+      }
+    } else if (imageLoaded && canvasRef.current) {
+        // Si la imagen cargó pero no hay datos de captura o predicción, limpiar el canvas
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        console.log("DetailModal: Canvas limpiado. No hay datos de captura o imagen no cargada.");
+    }
+  }, [imageLoaded, capture]); // Redibujar cuando la imagen carga o la captura cambia
+
+  // Función para formatear diámetros en tabla (copiada del DashboardScreen)
+  const formatDiametersForTable = (diametersArray) => {
+    if (!diametersArray || diametersArray.length === 0) {
+      return [];
+    }
+    const diameterCounts = {};
+    diametersArray.forEach(diam => {
+      diameterCounts[diam] = (diameterCounts[diam] || 0) + 1;
+    });
+
+    const sortedDiameters = Object.keys(diameterCounts).sort((a, b) => parseFloat(a) - parseFloat(b));
+
+    return sortedDiameters.map(diam => ({
+      cld: parseFloat(diam),
+      occurrences: diameterCounts[diam]
+    }));
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-lg shadow-2xl p-6 max-w-4xl w-full max-h-[90vh] overflow-y-auto relative">
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 bg-gray-200 hover:bg-gray-300 rounded-full p-2"
+        >
+          <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+
+        <div className="flex flex-col md:flex-row gap-6">
+          <div className="md:w-1/2 flex flex-col items-center justify-center relative"> {/* Añadir relative para posicionamiento absoluto */}
+            <img
+              ref={imageRef} // Referencia a la imagen
+              src={capture.fotoUrl || 'https://placehold.co/600x400/e0e0e0/ffffff?text=No+Image'}
+              alt="Foto de la captura"
+              className="max-w-full h-auto rounded-lg shadow-md mb-4"
+              onLoad={handleImageLoad} // Manejador de carga de imagen
+              onError={(e) => { e.target.onerror = null; e.target.src = 'https://placehold.co/600x400/e0e0e0/ffffff?text=Error+Loading+Image'; }}
+            />
+            <canvas
+              ref={canvasRef} // Referencia al canvas
+              className="absolute top-0 left-0" // Posicionar sobre la imagen
+              style={{
+                width: '100%', // Coincidir con el ancho de la imagen
+                height: '100%', // Coincidir con la altura de la imagen
+                pointerEvents: 'none', // Permitir que los clics pasen a la imagen si es necesario
+              }}
+            />
+            <div className="flex gap-4 mt-2">
+              <button
+                onClick={onPrevious}
+                disabled={currentIndex === 0}
+                className="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition duration-300"
+              >
+                Anterior
+              </button>
+              <button
+                onClick={onNext}
+                disabled={currentIndex === totalCaptures - 1}
+                className="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition duration-300"
+              >
+                Siguiente
+              </button>
+            </div>
+          </div>
+
+          <div className="md:w-1/2">
+            <h3 className="text-2xl font-bold text-gray-800 mb-4">Detalles de la Captura</h3>
+            <p className="mb-2"><span className="font-semibold">Fecha y Hora:</span> {capture.fechaHoraCaptura ? new Date(capture.fechaHoraCaptura).toLocaleString() : 'N/A'}</p>
+            <p className="mb-2"><span className="font-semibold">Descripción:</span> {capture.textoBreve || 'N/A'}</p>
+            <p className="mb-2"><span className="font-semibold">Largo Nominal:</span> {capture.largoNominal ?? 'N/A'} m</p>
+            <p className="mb-2"><span className="font-semibold">Trozos Detectados:</span> {capture.predictedTrozosCount ?? 0}</p>
+            <p className="mb-4"><span className="font-semibold">Volumen Total:</span> {capture.predictedVolume?.toFixed(3) ?? 0} m³</p>
+            <p className="mb-4"><span className="font-semibold">Escala (mm/px):</span> {capture.predictedScale ?? 0}</p>
+
+            {/* Tabla de Clases de Diámetro */}
+            <h4 className="text-xl font-bold text-gray-800 mb-3">Clases de Diámetro</h4>
+            {Array.isArray(capture.predictedDiameters) && capture.predictedDiameters.length > 0 ? (
+              <div className="border border-gray-300 rounded-lg overflow-hidden">
+                <div className="grid grid-cols-2 bg-gray-200 font-semibold text-gray-700 border-b border-gray-300">
+                  <div className="p-3 text-center">CLD</div>
+                  <div className="p-3 text-center">Ocurrencias</div>
+                </div>
+                {formatDiametersForTable(capture.predictedDiameters).map((item, idx) => (
+                  <div key={idx} className="grid grid-cols-2 border-b border-gray-200 last:border-b-0">
+                    <div className="p-3 text-center">{item.cld} cm</div>
+                    <div className="p-3 text-center">{item.occurrences}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-gray-600">No hay datos de diámetros disponibles.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default App;

@@ -1,0 +1,17 @@
+[
+  {
+    "origin": ["http://localhost:5173"],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  },
+  {
+    "origin": ["http://127.0.0.1:5173"],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  },
+  {
+    "origin": ["https://itpcount.web.app"],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  }
+]
